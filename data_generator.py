@@ -64,20 +64,36 @@ class SKUDataGenerator:
         target_turnover_days = safety_stock_days * target_turnover_ratio
         desired_ending_inventory = daily_sales * target_turnover_days
 
-        initial_inventory = random.randint(
-            int(desired_ending_inventory),
-            int(desired_ending_inventory + 300)
-        )
         outbound_quantity = random.randint(
             int(sales_forecast * 0.8),
             int(sales_forecast * 1.2)
         )
 
+        max_initial_inventory = int(desired_ending_inventory + outbound_quantity)
+        min_initial_inventory = int(max(desired_ending_inventory * 0.5, 10))
+
+        if min_initial_inventory > max_initial_inventory:
+            max_initial_inventory = min_initial_inventory + 100
+
+        initial_inventory = random.randint(min_initial_inventory, max_initial_inventory)
+
         inbound_quantity = int(desired_ending_inventory - initial_inventory + outbound_quantity)
 
         if inbound_quantity < 0:
-            initial_inventory = int(desired_ending_inventory + outbound_quantity)
-            inbound_quantity = 0
+            raise ValueError(
+                f"正常商品生成失败：入库量为负 ({inbound_quantity})。"
+                f"期望期末库存: {desired_ending_inventory}, "
+                f"期初库存: {initial_inventory}, "
+                f"出库量: {outbound_quantity}"
+            )
+
+        actual_ending_inventory = initial_inventory + inbound_quantity - outbound_quantity
+        if abs(actual_ending_inventory - desired_ending_inventory) > 1.0:
+            raise ValueError(
+                f"正常商品生成失败：期末库存不匹配。"
+                f"期望: {desired_ending_inventory}, "
+                f"实际: {actual_ending_inventory}"
+            )
 
         return SKUData(
             sku_id=sku_id,

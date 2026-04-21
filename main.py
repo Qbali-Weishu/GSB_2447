@@ -103,7 +103,8 @@ def run_analysis(
     include_anomalies: bool = True,
     negative_inventory_as_anomaly: bool = True,
     zero_safety_stock_as_anomaly: bool = True,
-    negative_sales_as_anomaly: bool = True
+    negative_sales_as_anomaly: bool = True,
+    zero_sales_as_anomaly: bool = False
 ):
     print("\n" + "=" * 70)
     print("库存周期预警工具启动")
@@ -114,7 +115,8 @@ def run_analysis(
         stockout_threshold=stockout_threshold,
         negative_inventory_as_anomaly=negative_inventory_as_anomaly,
         zero_safety_stock_as_anomaly=zero_safety_stock_as_anomaly,
-        negative_sales_as_anomaly=negative_sales_as_anomaly
+        negative_sales_as_anomaly=negative_sales_as_anomaly,
+        zero_sales_as_anomaly=zero_sales_as_anomaly
     )
 
     print(f"\n【配置参数】")
@@ -124,6 +126,7 @@ def run_analysis(
     print(f"  负库存作为异常: {'是' if config.negative_inventory_as_anomaly else '否'}")
     print(f"  零/负安全库存作为异常: {'是' if config.zero_safety_stock_as_anomaly else '否'}")
     print(f"  负销售预测作为异常: {'是' if config.negative_sales_as_anomaly else '否'}")
+    print(f"  零销售预测作为异常: {'是' if config.zero_sales_as_anomaly else '否'} (默认: 否，标记为呆滞品)")
 
     if data_file and os.path.exists(data_file):
         print(f"\n从文件加载数据: {data_file}")
@@ -239,6 +242,11 @@ def main():
         action='store_true',
         help='不将负销售预测标记为数据异常 (默认: 标记为异常)'
     )
+    parser.add_argument(
+        '--zero-sales-as-anomaly',
+        action='store_true',
+        help='将零销售预测标记为数据异常 (默认: 否，标记为呆滞品)'
+    )
 
     args = parser.parse_args()
 
@@ -253,7 +261,8 @@ def main():
         include_anomalies=not args.no_anomalies,
         negative_inventory_as_anomaly=not args.no_negative_inventory_anomaly,
         zero_safety_stock_as_anomaly=not args.no_zero_safety_stock_anomaly,
-        negative_sales_as_anomaly=not args.no_negative_sales_anomaly
+        negative_sales_as_anomaly=not args.no_negative_sales_anomaly,
+        zero_sales_as_anomaly=args.zero_sales_as_anomaly
     )
 
 

@@ -42,6 +42,7 @@ class AnalysisConfig:
     negative_inventory_as_anomaly: bool = True
     zero_safety_stock_as_anomaly: bool = True
     negative_sales_as_anomaly: bool = True
+    zero_sales_as_anomaly: bool = False
 
 
 @dataclass
@@ -158,6 +159,9 @@ class InventoryAnalyzer:
 
         if self.config.negative_sales_as_anomaly and sku_data.sales_forecast < 0:
             anomaly_reasons.append(f"销售预测为负 ({sku_data.sales_forecast:.0f}件)")
+
+        if self.config.zero_sales_as_anomaly and sku_data.sales_forecast == 0:
+            anomaly_reasons.append("销售预测为零")
 
         if anomaly_reasons:
             return AlertType.DATA_ANOMALY, 1.0, "; ".join(anomaly_reasons)

@@ -548,6 +548,38 @@ def test_configurable_thresholds():
             ),
             "expected_alert": AlertType.SLUGGISH,
             "description": "关闭负销售预测作为异常后，负销售预测导致日均销售为0，应该为呆滞品"
+        },
+        {
+            "name": "默认零销售预测（标记为呆滞品）",
+            "config": AnalysisConfig(sluggish_threshold=1.5, stockout_threshold=0.5),
+            "sku_override": SKUData(
+                sku_id="CONFIG005",
+                sku_name="零销售预测商品",
+                initial_inventory=200,
+                inbound_quantity=0,
+                outbound_quantity=0,
+                sales_forecast=0,
+                unit_price=100,
+                safety_stock_days=15
+            ),
+            "expected_alert": AlertType.SLUGGISH,
+            "description": "默认情况下，零销售预测标记为呆滞品（正常业务场景）"
+        },
+        {
+            "name": "开启零销售预测作为异常",
+            "config": AnalysisConfig(sluggish_threshold=1.5, stockout_threshold=0.5, zero_sales_as_anomaly=True),
+            "sku_override": SKUData(
+                sku_id="CONFIG006",
+                sku_name="零销售预测作为异常",
+                initial_inventory=200,
+                inbound_quantity=0,
+                outbound_quantity=0,
+                sales_forecast=0,
+                unit_price=100,
+                safety_stock_days=15
+            ),
+            "expected_alert": AlertType.DATA_ANOMALY,
+            "description": "开启zero_sales_as_anomaly后，零销售预测标记为数据异常"
         }
     ]
 
@@ -563,6 +595,7 @@ def test_configurable_thresholds():
         print(f"  负库存作为异常: {'是' if case['config'].negative_inventory_as_anomaly else '否'}")
         print(f"  零安全库存作为异常: {'是' if case['config'].zero_safety_stock_as_anomaly else '否'}")
         print(f"  负销售预测作为异常: {'是' if case['config'].negative_sales_as_anomaly else '否'}")
+        print(f"  零销售预测作为异常: {'是' if case['config'].zero_sales_as_anomaly else '否'}")
         print(f"  周转天数: {result.inventory_turnover_days if result.inventory_turnover_days != float('inf') else '∞'} 天")
 
         if result.alert_type == case["expected_alert"]:

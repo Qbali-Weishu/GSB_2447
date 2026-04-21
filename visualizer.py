@@ -80,10 +80,15 @@ class InventoryVisualizer:
             daily_sales = analysis.daily_sales
             inventory_amount = analysis.inventory_amount
 
-            display_x = abs(turnover_days) if turnover_days != float('-inf') else 0
+            if turnover_days < 0 and turnover_days != float('-inf'):
+                display_x = 0
+            elif turnover_days == float('-inf'):
+                display_x = 0
+            else:
+                display_x = turnover_days
 
-            if turnover_days != float('-inf') and display_x > 0:
-                max_turnover_display = max(max_turnover_display, display_x)
+            if turnover_days != float('-inf') and turnover_days != float('inf') and turnover_days > 0:
+                max_turnover_display = max(max_turnover_display, turnover_days)
             max_daily_sales = max(max_daily_sales, daily_sales)
 
             if analysis.alert_type == AlertType.NORMAL:
@@ -108,7 +113,10 @@ class InventoryVisualizer:
                 anomaly_labels.append(analysis.sku_data.sku_id)
 
         if show_infinite_items and infinite_items:
-            infinite_x = self.infinite_fixed_position
+            if max_turnover_display == 0:
+                infinite_x = self.infinite_fixed_position
+            else:
+                infinite_x = max(max_turnover_display * 1.2, self.infinite_fixed_position)
 
             for analysis in infinite_items:
                 daily_sales = analysis.daily_sales
@@ -270,12 +278,15 @@ class InventoryVisualizer:
         )
 
         if show_infinite_items and infinite_items:
-            infinite_x = self.infinite_fixed_position
+            if max_turnover_display == 0:
+                infinite_x = self.infinite_fixed_position
+            else:
+                infinite_x = max(max_turnover_display * 1.2, self.infinite_fixed_position)
 
             ax.axvline(x=infinite_x, color='gray', linestyle='--', alpha=0.5, zorder=1)
             ax.text(
                 infinite_x, ax.get_ylim()[1] * 1.02 if ax.get_ylim()[1] > 0 else 10,
-                f'{infinite_x} (无穷大周转天数)',
+                f'{infinite_x:.0f} (无穷大周转天数)',
                 ha='center', va='bottom',
                 fontsize=10, color='gray',
                 transform=ax.get_xaxis_transform()
@@ -284,7 +295,7 @@ class InventoryVisualizer:
             xticks = ax.get_xticks().tolist()
             xtick_labels = [f'{int(t)}' for t in xticks]
             ax.set_xticks(xticks + [infinite_x])
-            ax.set_xticklabels(xtick_labels + [f'{infinite_x}'])
+            ax.set_xticklabels(xtick_labels + [f'{int(infinite_x)}'])
 
         bubble_sizes = [50, 500, 1000, 2000]
         bubble_labels = ['小', '中', '大', '超大']
