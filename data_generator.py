@@ -65,7 +65,7 @@ class SKUDataGenerator:
         desired_ending_inventory = daily_sales * target_turnover_days
 
         initial_inventory = random.randint(
-            int(max(0, desired_ending_inventory - 200)),
+            int(desired_ending_inventory - 200),
             int(desired_ending_inventory + 500)
         )
         outbound_quantity = random.randint(
@@ -73,7 +73,6 @@ class SKUDataGenerator:
             int(sales_forecast * 1.2)
         )
         inbound_quantity = int(desired_ending_inventory - initial_inventory + outbound_quantity)
-        inbound_quantity = max(0, inbound_quantity)
 
         return SKUData(
             sku_id=sku_id,
@@ -123,7 +122,6 @@ class SKUDataGenerator:
         target_turnover_ratio = random.uniform(0.1, 0.4)
         target_turnover_days = safety_stock_days * target_turnover_ratio
         desired_ending_inventory = daily_sales * target_turnover_days
-        desired_ending_inventory = max(0, desired_ending_inventory)
 
         initial_inventory = random.randint(0, int(desired_ending_inventory + 100))
         outbound_quantity = random.randint(
@@ -131,7 +129,6 @@ class SKUDataGenerator:
             int(sales_forecast * 1.5)
         )
         inbound_quantity = int(desired_ending_inventory - initial_inventory + outbound_quantity)
-        inbound_quantity = max(0, inbound_quantity)
 
         return SKUData(
             sku_id=sku_id,
@@ -144,12 +141,168 @@ class SKUDataGenerator:
             safety_stock_days=float(safety_stock_days)
         )
 
-    def generate_batch(self, total_count: int = 50) -> List[SKUData]:
+    def generate_negative_inventory_sku(self) -> SKUData:
+        sku_id = self.generate_sku_id()
+        sku_name, category = self.generate_product_name()
+        unit_price = self.generate_unit_price(category)
+
+        safety_stock_days = random.randint(7, 30)
+        sales_forecast = random.randint(100, 2000)
+
+        initial_inventory = random.randint(0, 100)
+        outbound_quantity = random.randint(
+            int(initial_inventory + 50),
+            int(initial_inventory + 500)
+        )
+        inbound_quantity = random.randint(0, 50)
+
+        return SKUData(
+            sku_id=sku_id,
+            sku_name=f"[负库存]{sku_name}",
+            initial_inventory=float(initial_inventory),
+            inbound_quantity=float(inbound_quantity),
+            outbound_quantity=float(outbound_quantity),
+            sales_forecast=float(sales_forecast),
+            unit_price=unit_price,
+            safety_stock_days=float(safety_stock_days)
+        )
+
+    def generate_zero_safety_stock_sku(self) -> SKUData:
+        sku_id = self.generate_sku_id()
+        sku_name, category = self.generate_product_name()
+        unit_price = self.generate_unit_price(category)
+
+        safety_stock_days = 0
+        sales_forecast = random.randint(100, 2000)
+
+        initial_inventory = random.randint(100, 500)
+        inbound_quantity = random.randint(50, 200)
+        outbound_quantity = random.randint(
+            int(sales_forecast * 0.8),
+            int(sales_forecast * 1.2)
+        )
+
+        return SKUData(
+            sku_id=sku_id,
+            sku_name=f"[零安全库存]{sku_name}",
+            initial_inventory=float(initial_inventory),
+            inbound_quantity=float(inbound_quantity),
+            outbound_quantity=float(outbound_quantity),
+            sales_forecast=float(sales_forecast),
+            unit_price=unit_price,
+            safety_stock_days=float(safety_stock_days)
+        )
+
+    def generate_negative_safety_stock_sku(self) -> SKUData:
+        sku_id = self.generate_sku_id()
+        sku_name, category = self.generate_product_name()
+        unit_price = self.generate_unit_price(category)
+
+        safety_stock_days = random.randint(-30, -1)
+        sales_forecast = random.randint(100, 2000)
+
+        initial_inventory = random.randint(100, 500)
+        inbound_quantity = random.randint(50, 200)
+        outbound_quantity = random.randint(
+            int(sales_forecast * 0.8),
+            int(sales_forecast * 1.2)
+        )
+
+        return SKUData(
+            sku_id=sku_id,
+            sku_name=f"[负安全库存]{sku_name}",
+            initial_inventory=float(initial_inventory),
+            inbound_quantity=float(inbound_quantity),
+            outbound_quantity=float(outbound_quantity),
+            sales_forecast=float(sales_forecast),
+            unit_price=unit_price,
+            safety_stock_days=float(safety_stock_days)
+        )
+
+    def generate_zero_sales_sku(self) -> SKUData:
+        sku_id = self.generate_sku_id()
+        sku_name, category = self.generate_product_name()
+        unit_price = self.generate_unit_price(category)
+
+        safety_stock_days = random.randint(7, 30)
+        sales_forecast = 0
+
+        initial_inventory = random.randint(100, 1000)
+        inbound_quantity = random.randint(0, 100)
+        outbound_quantity = random.randint(0, 10)
+
+        return SKUData(
+            sku_id=sku_id,
+            sku_name=f"[零销售]{sku_name}",
+            initial_inventory=float(initial_inventory),
+            inbound_quantity=float(inbound_quantity),
+            outbound_quantity=float(outbound_quantity),
+            sales_forecast=float(sales_forecast),
+            unit_price=unit_price,
+            safety_stock_days=float(safety_stock_days)
+        )
+
+    def generate_negative_sales_sku(self) -> SKUData:
+        sku_id = self.generate_sku_id()
+        sku_name, category = self.generate_product_name()
+        unit_price = self.generate_unit_price(category)
+
+        safety_stock_days = random.randint(7, 30)
+        sales_forecast = random.randint(-1000, -100)
+
+        initial_inventory = random.randint(100, 500)
+        inbound_quantity = random.randint(50, 200)
+        outbound_quantity = random.randint(100, 300)
+
+        return SKUData(
+            sku_id=sku_id,
+            sku_name=f"[负销售预测]{sku_name}",
+            initial_inventory=float(initial_inventory),
+            inbound_quantity=float(inbound_quantity),
+            outbound_quantity=float(outbound_quantity),
+            sales_forecast=float(sales_forecast),
+            unit_price=unit_price,
+            safety_stock_days=float(safety_stock_days)
+        )
+
+    def generate_negative_inbound_sku(self) -> SKUData:
+        sku_id = self.generate_sku_id()
+        sku_name, category = self.generate_product_name()
+        unit_price = self.generate_unit_price(category)
+
+        safety_stock_days = random.randint(7, 30)
+        sales_forecast = random.randint(100, 2000)
+
+        initial_inventory = random.randint(500, 1000)
+        inbound_quantity = random.randint(-500, -50)
+        outbound_quantity = random.randint(
+            int(sales_forecast * 0.8),
+            int(sales_forecast * 1.2)
+        )
+
+        return SKUData(
+            sku_id=sku_id,
+            sku_name=f"[负入库]{sku_name}",
+            initial_inventory=float(initial_inventory),
+            inbound_quantity=float(inbound_quantity),
+            outbound_quantity=float(outbound_quantity),
+            sales_forecast=float(sales_forecast),
+            unit_price=unit_price,
+            safety_stock_days=float(safety_stock_days)
+        )
+
+    def generate_batch(self, total_count: int = 50, include_anomalies: bool = True) -> List[SKUData]:
         self.sku_counter = 0
 
-        normal_count = int(total_count * 0.6)
-        sluggish_count = int(total_count * 0.25)
-        stockout_risk_count = total_count - normal_count - sluggish_count
+        normal_ratio = 0.50
+        sluggish_ratio = 0.20
+        stockout_risk_ratio = 0.15
+        anomaly_ratio = 0.15 if include_anomalies else 0
+
+        normal_count = int(total_count * normal_ratio)
+        sluggish_count = int(total_count * sluggish_ratio)
+        stockout_risk_count = int(total_count * stockout_risk_ratio)
+        anomaly_total = total_count - normal_count - sluggish_count - stockout_risk_count
 
         sku_list = []
 
@@ -161,6 +314,20 @@ class SKUDataGenerator:
 
         for _ in range(stockout_risk_count):
             sku_list.append(self.generate_stockout_risk_sku())
+
+        if include_anomalies and anomaly_total > 0:
+            anomaly_types = [
+                self.generate_negative_inventory_sku,
+                self.generate_zero_safety_stock_sku,
+                self.generate_negative_safety_stock_sku,
+                self.generate_zero_sales_sku,
+                self.generate_negative_sales_sku,
+                self.generate_negative_inbound_sku,
+            ]
+
+            for i in range(anomaly_total):
+                anomaly_func = random.choice(anomaly_types)
+                sku_list.append(anomaly_func())
 
         random.shuffle(sku_list)
 
