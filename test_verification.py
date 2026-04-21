@@ -407,8 +407,9 @@ def test_data_anomaly_detection():
                 unit_price=100,
                 safety_stock_days=15
             ),
-            "expected_alert": AlertType.SLUGGISH,
-            "description": "负销售预测导致日均销售为0，应该为呆滞品（不是数据异常，除非有配置）"
+            "expected_alert": AlertType.DATA_ANOMALY,
+            "expected_reason_contains": "销售预测为负",
+            "description": "负销售预测应该标记为数据异常"
         },
         {
             "name": "负入库量（退货场景）",
@@ -531,6 +532,22 @@ def test_configurable_thresholds():
             ),
             "expected_alert": AlertType.NORMAL,
             "description": "关闭零安全库存作为异常后，安全库存为0时周转比设为1.0（正常范围）"
+        },
+        {
+            "name": "关闭负销售预测作为异常",
+            "config": AnalysisConfig(sluggish_threshold=1.5, stockout_threshold=0.5, negative_sales_as_anomaly=False),
+            "sku_override": SKUData(
+                sku_id="CONFIG004",
+                sku_name="关闭负销售预测异常",
+                initial_inventory=200,
+                inbound_quantity=50,
+                outbound_quantity=100,
+                sales_forecast=-100,
+                unit_price=100,
+                safety_stock_days=15
+            ),
+            "expected_alert": AlertType.SLUGGISH,
+            "description": "关闭负销售预测作为异常后，负销售预测导致日均销售为0，应该为呆滞品"
         }
     ]
 
@@ -545,6 +562,7 @@ def test_configurable_thresholds():
         print(f"  缺货阈值: {case['config'].stockout_threshold} 倍")
         print(f"  负库存作为异常: {'是' if case['config'].negative_inventory_as_anomaly else '否'}")
         print(f"  零安全库存作为异常: {'是' if case['config'].zero_safety_stock_as_anomaly else '否'}")
+        print(f"  负销售预测作为异常: {'是' if case['config'].negative_sales_as_anomaly else '否'}")
         print(f"  周转天数: {result.inventory_turnover_days if result.inventory_turnover_days != float('inf') else '∞'} 天")
 
         if result.alert_type == case["expected_alert"]:
@@ -621,6 +639,13 @@ def test_summary_statistics():
         print(f"  ✗ 无穷大周转天数: {summary.infinite_turnover_count} (预期: {expected_infinite_turnover})")
         all_passed = False
 
+    expected_negative_turnover = 1
+    if summary.negative_turnover_count == expected_negative_turnover:
+        print(f"  ✓ 负周转天数: {summary.negative_turnover_count} (预期: {expected_negative_turnover})")
+    else:
+        print(f"  ✗ 负周转天数: {summary.negative_turnover_count} (预期: {expected_negative_turnover})")
+        all_passed = False
+
     expected_negative_inventory = 1
     if summary.negative_inventory_count == expected_negative_inventory:
         print(f"  ✓ 负库存数量: {summary.negative_inventory_count} (预期: {expected_negative_inventory})")
@@ -635,11 +660,19 @@ def test_summary_statistics():
         print(f"  ✗ 零销售预测: {summary.zero_sales_count} (预期: {expected_zero_sales})")
         all_passed = False
 
-    expected_valid_for_avg = 4
-    if (summary.total_sku - summary.infinite_turnover_count) == expected_valid_for_avg:
+    expected_negative_sales = 0
+    if summary.negative_sales_count == expected_negative_sales:
+        print(f"  ✓ 负销售预测: {summary.negative_sales_count} (预期: {expected_negative_sales})")
+    else:
+        print(f"  ✗ 负销售预测: {summary.negative_sales_count} (预期: {expected_negative_sales})")
+        all_passed = False
+
+    expected_valid_for_avg = 3
+    actual_valid_for_avg = summary.total_sku - summary.infinite_turnover_count - summary.negative_turnover_count
+    if actual_valid_for_avg == expected_valid_for_avg:
         print(f"  ✓ 有效计算平均值的SKU: {expected_valid_for_avg} 个")
     else:
-        print(f"  ✗ 有效计算平均值的SKU: {summary.total_sku - summary.infinite_turnover_count} (预期: {expected_valid_for_avg})")
+        print(f"  ✗ 有效计算平均值的SKU: {actual_valid_for_avg} (预期: {expected_valid_for_avg})")
         all_passed = False
 
     expected_data_anomaly = 1
@@ -656,7 +689,14 @@ def test_summary_statistics():
     print(f"  缺货风险: {summary.stockout_risk_count} ({summary.stockout_risk_ratio*100:.1f}%)")
     print(f"  数据异常: {summary.data_anomaly_count} ({summary.data_anomaly_ratio*100:.1f}%)")
     print(f"  平均周转天数: {summary.avg_turnover_days:.1f} 天")
-    print(f"    (基于 {summary.total_sku - summary.infinite_turnover_count} 个有效SKU，{summary.infinite_turnover_count} 个因无穷大被排除)")
+    total_excluded = summary.infinite_turnover_count + summary.negative_turnover_count
+    print(f"    (基于 {summary.total_sku - total_excluded} 个有效SKU计算)")
+    if total_excluded > 0:
+        print(f"    (⚠ 以下SKU在计算平均值时被排除:)")
+        if summary.infinite_turnover_count > 0:
+            print(f"      - {summary.infinite_turnover_count} 个因周转天数为无穷大被排除")
+        if summary.negative_turnover_count > 0:
+            print(f"      - {summary.negative_turnover_count} 个因周转天数为负数被排除")
 
     status = "通过 ✓" if all_passed else "失败 ✗"
     print(f"\n测试5结果: {status}")

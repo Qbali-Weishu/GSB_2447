@@ -25,7 +25,7 @@ def print_analysis_summary(analysis_list: List[SKUAnalysis]):
     analyzer = InventoryAnalyzer()
     summary = analyzer.get_summary_statistics(analysis_list)
 
-    total_valid_for_avg = summary.total_sku - summary.infinite_turnover_count
+    total_valid_for_avg = summary.total_sku - summary.infinite_turnover_count - summary.negative_turnover_count
 
     print(f"\n【基本统计】")
     print(f"  总SKU数量: {summary.total_sku}")
@@ -36,8 +36,12 @@ def print_analysis_summary(analysis_list: List[SKUAnalysis]):
     print(f"\n【平均周转天数】")
     print(f"  平均周转天数: {summary.avg_turnover_days:.1f} 天")
     print(f"    (基于 {total_valid_for_avg} 个有效SKU计算)")
-    if summary.infinite_turnover_count > 0:
-        print(f"    (⚠ {summary.infinite_turnover_count} 个SKU因周转天数为无穷大被排除)")
+    if summary.infinite_turnover_count > 0 or summary.negative_turnover_count > 0:
+        print(f"    (⚠ 以下SKU在计算平均值时被排除:)")
+        if summary.infinite_turnover_count > 0:
+            print(f"      - {summary.infinite_turnover_count} 个SKU因周转天数为无穷大被排除")
+        if summary.negative_turnover_count > 0:
+            print(f"      - {summary.negative_turnover_count} 个SKU因周转天数为负数被排除")
 
     print(f"\n【预警分布】")
     print(f"  正常商品: {summary.normal_count} 个 ({summary.normal_count/summary.total_sku*100:.1f}%)")
@@ -46,9 +50,11 @@ def print_analysis_summary(analysis_list: List[SKUAnalysis]):
     print(f"  数据异常: {summary.data_anomaly_count} 个 ({summary.data_anomaly_ratio*100:.1f}%)")
 
     print(f"\n【特殊情况统计】")
-    print(f"  无穷大周转天数: {summary.infinite_turnover_count} 个 (销售预测为零或负数)")
+    print(f"  无穷大周转天数: {summary.infinite_turnover_count} 个 (销售预测为零)")
+    print(f"  负周转天数: {summary.negative_turnover_count} 个")
     print(f"  负库存数量: {summary.negative_inventory_count} 个")
     print(f"  零销售预测: {summary.zero_sales_count} 个")
+    print(f"  负销售预测: {summary.negative_sales_count} 个")
     print(f"  零/负安全库存: {summary.zero_safety_stock_count} 个")
 
     print(f"\n【高风险SKU详情】")
@@ -94,7 +100,10 @@ def run_analysis(
     output_dir: str = "./output",
     sluggish_threshold: float = 1.5,
     stockout_threshold: float = 0.5,
-    include_anomalies: bool = True
+    include_anomalies: bool = True,
+    negative_inventory_as_anomaly: bool = True,
+    zero_safety_stock_as_anomaly: bool = True,
+    negative_sales_as_anomaly: bool = True
 ):
     print("\n" + "=" * 70)
     print("库存周期预警工具启动")
@@ -102,13 +111,19 @@ def run_analysis(
 
     config = AnalysisConfig(
         sluggish_threshold=sluggish_threshold,
-        stockout_threshold=stockout_threshold
+        stockout_threshold=stockout_threshold,
+        negative_inventory_as_anomaly=negative_inventory_as_anomaly,
+        zero_safety_stock_as_anomaly=zero_safety_stock_as_anomaly,
+        negative_sales_as_anomaly=negative_sales_as_anomaly
     )
 
     print(f"\n【配置参数】")
     print(f"  呆滞品阈值: {config.sluggish_threshold} 倍安全库存天数")
     print(f"  缺货风险阈值: {config.stockout_threshold} 倍安全库存天数")
     print(f"  包含异常数据: {'是' if include_anomalies else '否'}")
+    print(f"  负库存作为异常: {'是' if config.negative_inventory_as_anomaly else '否'}")
+    print(f"  零/负安全库存作为异常: {'是' if config.zero_safety_stock_as_anomaly else '否'}")
+    print(f"  负销售预测作为异常: {'是' if config.negative_sales_as_anomaly else '否'}")
 
     if data_file and os.path.exists(data_file):
         print(f"\n从文件加载数据: {data_file}")
@@ -209,6 +224,21 @@ def main():
         action='store_true',
         help='生成数据时不包含异常数据 (默认: 包含)'
     )
+    parser.add_argument(
+        '--no-negative-inventory-anomaly',
+        action='store_true',
+        help='不将负库存标记为数据异常 (默认: 标记为异常)'
+    )
+    parser.add_argument(
+        '--no-zero-safety-stock-anomaly',
+        action='store_true',
+        help='不将零/负安全库存标记为数据异常 (默认: 标记为异常)'
+    )
+    parser.add_argument(
+        '--no-negative-sales-anomaly',
+        action='store_true',
+        help='不将负销售预测标记为数据异常 (默认: 标记为异常)'
+    )
 
     args = parser.parse_args()
 
@@ -220,7 +250,10 @@ def main():
         output_dir=args.output,
         sluggish_threshold=args.sluggish_threshold,
         stockout_threshold=args.stockout_threshold,
-        include_anomalies=not args.no_anomalies
+        include_anomalies=not args.no_anomalies,
+        negative_inventory_as_anomaly=not args.no_negative_inventory_anomaly,
+        zero_safety_stock_as_anomaly=not args.no_zero_safety_stock_anomaly,
+        negative_sales_as_anomaly=not args.no_negative_sales_anomaly
     )
 
 

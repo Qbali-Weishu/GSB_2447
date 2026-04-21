@@ -65,14 +65,19 @@ class SKUDataGenerator:
         desired_ending_inventory = daily_sales * target_turnover_days
 
         initial_inventory = random.randint(
-            int(desired_ending_inventory - 200),
-            int(desired_ending_inventory + 500)
+            int(desired_ending_inventory),
+            int(desired_ending_inventory + 300)
         )
         outbound_quantity = random.randint(
             int(sales_forecast * 0.8),
             int(sales_forecast * 1.2)
         )
+
         inbound_quantity = int(desired_ending_inventory - initial_inventory + outbound_quantity)
+
+        if inbound_quantity < 0:
+            initial_inventory = int(desired_ending_inventory + outbound_quantity)
+            inbound_quantity = 0
 
         return SKUData(
             sku_id=sku_id,
@@ -322,7 +327,6 @@ class SKUDataGenerator:
                 self.generate_negative_safety_stock_sku,
                 self.generate_zero_sales_sku,
                 self.generate_negative_sales_sku,
-                self.generate_negative_inbound_sku,
             ]
 
             for i in range(anomaly_total):

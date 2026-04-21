@@ -21,7 +21,7 @@ class InventoryVisualizer:
             AlertType.STOCKOUT_RISK: '缺货风险品 (低库存高销量)',
             AlertType.DATA_ANOMALY: '数据异常'
         }
-        self.infinite_position_offset = 1.15
+        self.infinite_fixed_position = 999
 
     def _normalize_bubble_size(self, values: List[float], min_size: float = 50, max_size: float = 2000) -> List[float]:
         if not values:
@@ -80,35 +80,35 @@ class InventoryVisualizer:
             daily_sales = analysis.daily_sales
             inventory_amount = analysis.inventory_amount
 
-            if turnover_days != float('-inf'):
-                max_turnover_display = max(max_turnover_display, abs(turnover_days))
+            display_x = abs(turnover_days) if turnover_days != float('-inf') else 0
+
+            if turnover_days != float('-inf') and display_x > 0:
+                max_turnover_display = max(max_turnover_display, display_x)
             max_daily_sales = max(max_daily_sales, daily_sales)
 
             if analysis.alert_type == AlertType.NORMAL:
-                normal_x.append(turnover_days)
+                normal_x.append(display_x)
                 normal_y.append(daily_sales)
                 normal_size.append(inventory_amount)
                 normal_labels.append(analysis.sku_data.sku_id)
             elif analysis.alert_type == AlertType.SLUGGISH:
-                sluggish_x.append(turnover_days)
+                sluggish_x.append(display_x)
                 sluggish_y.append(daily_sales)
                 sluggish_size.append(inventory_amount)
                 sluggish_labels.append(analysis.sku_data.sku_id)
             elif analysis.alert_type == AlertType.STOCKOUT_RISK:
-                stockout_x.append(turnover_days)
+                stockout_x.append(display_x)
                 stockout_y.append(daily_sales)
                 stockout_size.append(inventory_amount)
                 stockout_labels.append(analysis.sku_data.sku_id)
             elif analysis.alert_type == AlertType.DATA_ANOMALY:
-                anomaly_x.append(turnover_days)
+                anomaly_x.append(display_x)
                 anomaly_y.append(daily_sales)
                 anomaly_size.append(inventory_amount)
                 anomaly_labels.append(analysis.sku_data.sku_id)
 
         if show_infinite_items and infinite_items:
-            if max_turnover_display == 0:
-                max_turnover_display = 100
-            infinite_x = max_turnover_display * self.infinite_position_offset
+            infinite_x = self.infinite_fixed_position
 
             for analysis in infinite_items:
                 daily_sales = analysis.daily_sales
@@ -119,22 +119,22 @@ class InventoryVisualizer:
                     normal_x.append(infinite_x)
                     normal_y.append(daily_sales)
                     normal_size.append(inventory_amount)
-                    normal_labels.append(analysis.sku_data.sku_id + " (∞)")
+                    normal_labels.append(analysis.sku_data.sku_id)
                 elif analysis.alert_type == AlertType.SLUGGISH:
                     sluggish_x.append(infinite_x)
                     sluggish_y.append(daily_sales)
                     sluggish_size.append(inventory_amount)
-                    sluggish_labels.append(analysis.sku_data.sku_id + " (∞)")
+                    sluggish_labels.append(analysis.sku_data.sku_id)
                 elif analysis.alert_type == AlertType.STOCKOUT_RISK:
                     stockout_x.append(infinite_x)
                     stockout_y.append(daily_sales)
                     stockout_size.append(inventory_amount)
-                    stockout_labels.append(analysis.sku_data.sku_id + " (∞)")
+                    stockout_labels.append(analysis.sku_data.sku_id)
                 elif analysis.alert_type == AlertType.DATA_ANOMALY:
                     anomaly_x.append(infinite_x)
                     anomaly_y.append(daily_sales)
                     anomaly_size.append(inventory_amount)
-                    anomaly_labels.append(analysis.sku_data.sku_id + " (∞)")
+                    anomaly_labels.append(analysis.sku_data.sku_id)
 
         all_sizes = (
             normal_size + sluggish_size + stockout_size + anomaly_size
@@ -270,14 +270,12 @@ class InventoryVisualizer:
         )
 
         if show_infinite_items and infinite_items:
-            if max_turnover_display == 0:
-                max_turnover_display = 100
-            infinite_x = max_turnover_display * self.infinite_position_offset
+            infinite_x = self.infinite_fixed_position
 
             ax.axvline(x=infinite_x, color='gray', linestyle='--', alpha=0.5, zorder=1)
             ax.text(
                 infinite_x, ax.get_ylim()[1] * 1.02 if ax.get_ylim()[1] > 0 else 10,
-                '∞ (无穷大周转天数)',
+                f'{infinite_x} (无穷大周转天数)',
                 ha='center', va='bottom',
                 fontsize=10, color='gray',
                 transform=ax.get_xaxis_transform()
@@ -286,7 +284,7 @@ class InventoryVisualizer:
             xticks = ax.get_xticks().tolist()
             xtick_labels = [f'{int(t)}' for t in xticks]
             ax.set_xticks(xticks + [infinite_x])
-            ax.set_xticklabels(xtick_labels + ['∞'])
+            ax.set_xticklabels(xtick_labels + [f'{infinite_x}'])
 
         bubble_sizes = [50, 500, 1000, 2000]
         bubble_labels = ['小', '中', '大', '超大']

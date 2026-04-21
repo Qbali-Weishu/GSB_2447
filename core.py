@@ -41,6 +41,7 @@ class AnalysisConfig:
     stockout_threshold: float = 0.5
     negative_inventory_as_anomaly: bool = True
     zero_safety_stock_as_anomaly: bool = True
+    negative_sales_as_anomaly: bool = True
 
 
 @dataclass
@@ -51,8 +52,10 @@ class SummaryStatistics:
     stockout_risk_count: int = 0
     data_anomaly_count: int = 0
     infinite_turnover_count: int = 0
+    negative_turnover_count: int = 0
     negative_inventory_count: int = 0
     zero_sales_count: int = 0
+    negative_sales_count: int = 0
     zero_safety_stock_count: int = 0
     total_inventory: float = 0.0
     total_inventory_amount: float = 0.0
@@ -71,8 +74,10 @@ class SummaryStatistics:
             'stockout_risk_count': self.stockout_risk_count,
             'data_anomaly_count': self.data_anomaly_count,
             'infinite_turnover_count': self.infinite_turnover_count,
+            'negative_turnover_count': self.negative_turnover_count,
             'negative_inventory_count': self.negative_inventory_count,
             'zero_sales_count': self.zero_sales_count,
+            'negative_sales_count': self.negative_sales_count,
             'zero_safety_stock_count': self.zero_safety_stock_count,
             'total_inventory': self.total_inventory,
             'total_inventory_amount': self.total_inventory_amount,
@@ -151,11 +156,14 @@ class InventoryAnalyzer:
         if self.config.zero_safety_stock_as_anomaly and safety_stock_days <= 0:
             anomaly_reasons.append(f"安全库存天数异常 ({safety_stock_days:.0f}天)")
 
+        if self.config.negative_sales_as_anomaly and sku_data.sales_forecast < 0:
+            anomaly_reasons.append(f"销售预测为负 ({sku_data.sales_forecast:.0f}件)")
+
         if anomaly_reasons:
             return AlertType.DATA_ANOMALY, 1.0, "; ".join(anomaly_reasons)
 
         if turnover_days == float('inf') or daily_sales <= 0:
-            return AlertType.SLUGGISH, 1.0, "销售预测为零或负数"
+            return AlertType.SLUGGISH, 1.0, "销售预测为零"
 
         if safety_stock_days <= 0:
             turnover_ratio = 1.0
@@ -182,8 +190,15 @@ class InventoryAnalyzer:
         stats.data_anomaly_count = sum(1 for a in analysis_list if a.alert_type == AlertType.DATA_ANOMALY)
 
         stats.infinite_turnover_count = sum(1 for a in analysis_list if a.inventory_turnover_days == float('inf'))
+        stats.negative_turnover_count = sum(
+            1 for a in analysis_list
+            if a.inventory_turnover_days != float('inf')
+            and a.inventory_turnover_days != float('-inf')
+            and a.inventory_turnover_days < 0
+        )
         stats.negative_inventory_count = sum(1 for a in analysis_list if a.ending_inventory < 0)
-        stats.zero_sales_count = sum(1 for a in analysis_list if a.sku_data.sales_forecast <= 0)
+        stats.zero_sales_count = sum(1 for a in analysis_list if a.sku_data.sales_forecast == 0)
+        stats.negative_sales_count = sum(1 for a in analysis_list if a.sku_data.sales_forecast < 0)
         stats.zero_safety_stock_count = sum(1 for a in analysis_list if a.sku_data.safety_stock_days <= 0)
 
         stats.total_inventory = sum(a.ending_inventory for a in analysis_list)
@@ -193,7 +208,9 @@ class InventoryAnalyzer:
         valid_turnover = [
             a.inventory_turnover_days
             for a in analysis_list
-            if a.inventory_turnover_days != float('inf') and a.inventory_turnover_days != float('-inf')
+            if a.inventory_turnover_days != float('inf')
+            and a.inventory_turnover_days != float('-inf')
+            and a.inventory_turnover_days >= 0
         ]
 
         if valid_turnover:
